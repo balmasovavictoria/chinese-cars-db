@@ -376,6 +376,123 @@ DELIMITER ;
 
 SELECT 
     model_id AS 'ID модели',
+
+    DELIMITER //
+
+CREATE TRIGGER trg_AfterInsertCar
+AFTER INSERT ON Cars
+FOR EACH ROW
+BEGIN
+    UPDATE CarStats 
+    SET stat_value = stat_value + 1 
+    WHERE stat_name = 'total_cars';
+END //
+
+DELIMITER ;
+
+CREATE TABLE IF NOT EXISTS CarStats (
+    stat_name VARCHAR(50) PRIMARY KEY,
+    stat_value INT
+);
+
+DELIMITER //
+
+CREATE TRIGGER trg_AfterDeleteCar
+AFTER DELETE ON Cars
+FOR EACH ROW
+BEGIN
+    UPDATE CarStats 
+    SET stat_value = stat_value - 1 
+    WHERE stat_name = 'total_cars';
+END //
+
+DELIMITER ;
+
+INSERT INTO CarStats (stat_name, stat_value) 
+SELECT 'total_cars', COUNT(*) FROM Cars;
+
+INSERT INTO Cars (car_id, model_id, price, hp, fuel, engine_volume, drive_id, body_id, engine_id, country_id, rating) 
+VALUES (99, 1, 2.5, 150, 8.0, 1.5, 0, 2, 1, 1, 4.5);
+DELETE FROM Cars WHERE car_id = 99;
+
+
+CREATE TABLE IF NOT EXISTS Cars_Backup (
+    car_id INT PRIMARY KEY,
+    model_id INT,
+    price DECIMAL(5,3),
+    hp INT,
+    fuel DECIMAL(3,1),
+    rating DECIMAL(2,1)
+);
+
+DROP PROCEDURE IF EXISTS sp_BackupCars;
+
+DELIMITER //
+
+CREATE PROCEDURE sp_BackupCars()
+BEGIN
+    DECLARE v_car_id INT;
+    DECLARE v_model_id INT;
+    DECLARE v_price DECIMAL(5,3);
+    DECLARE v_hp INT;
+    DECLARE v_fuel DECIMAL(3,1);
+    DECLARE v_rating DECIMAL(2,1);
+    DECLARE done INT DEFAULT FALSE;
+    DECLARE cur CURSOR FOR 
+        SELECT car_id, model_id, price, hp, fuel, rating FROM Cars;
+        
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+    OPEN cur;
+    
+    read_loop: LOOP
+        FETCH cur INTO v_car_id, v_model_id, v_price, v_hp, v_fuel, v_rating;
+        
+        -- Если достигли конца таблицы, выходим
+        IF done THEN
+            LEAVE read_loop;
+        END IF;
+        
+        INSERT INTO Cars_Backup (car_id, model_id, price, hp, fuel, rating) 
+        VALUES (v_car_id, v_model_id, v_price, v_hp, v_fuel, v_rating);
+    END LOOP;
+    
+    CLOSE cur;
+END //
+
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS sp_UpdatePrices;
+
+DELIMITER //
+
+CREATE PROCEDURE sp_UpdatePrices()
+BEGIN
+    DECLARE v_car_id INT;
+    DECLARE v_price DECIMAL(5,3);
+    DECLARE done INT DEFAULT FALSE;
+    DECLARE cur CURSOR FOR 
+        SELECT car_id, price FROM Cars WHERE price < 3.0;
+        
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+    
+    OPEN cur;
+    
+    read_loop: LOOP
+        FETCH cur INTO v_car_id, v_price;
+        
+        IF done THEN
+            LEAVE read_loop;
+        END IF;
+        
+        UPDATE Cars 
+        SET price = v_price + 0.1 
+        WHERE car_id = v_car_id;
+    END LOOP;
+    
+    CLOSE cur;
+END //
+
+DELIMITER ;
     price AS 'Цена (млн руб.)', 
     fn_PriceSegment(price) AS 'Ценовой сегмент'
 FROM Cars;

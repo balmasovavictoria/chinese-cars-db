@@ -559,9 +559,7 @@ WHERE rating IS NULL OR rating = '';
 
 -- 3. ЗАМЕНА ПРОПУСКОВ: COALESCE (вместо NULL 0.0)
 SELECT
-    id,
-    model_name,
-    rating AS 'Рейтинг (было)',
+    id, model_name, rating AS 'Рейтинг (было)',
     COALESCE(rating, '0.0') AS 'Рейтинг (стало)'
 FROM Cars_Imported
 WHERE rating IS NULL OR rating = '';

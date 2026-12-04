@@ -682,6 +682,6 @@ SELECT brand_name, model_name, price,
        AVG(price) OVER (
            ORDER BY price
            ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING
-       ) AS 'Скользящее среднее (3 строки)'
+       ) AS 'Скользящее среднее'
 FROM Cars_Clean
 WHERE is_duplicate = 0 AND is_outlier = 0;

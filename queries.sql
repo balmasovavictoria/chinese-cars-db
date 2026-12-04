@@ -632,8 +632,8 @@ JOIN (
     HAVING COUNT(*) > 1
 ) d ON c.brand_name = d.brand_name AND c.model_name = d.model_name AND c.price = d.price AND c.hp = d.hp
 SET c.is_duplicate = 1
-WHERE c.id <> d.keep_id;
-
+WHERE c.id <> d.keep_id; 
+-- елси не равно, то дубликат 1
 -- Помечаем выбросы (минусовая цена + правило 3-х сигм)
 UPDATE Cars_Clean SET is_outlier = 1
 WHERE price < 0

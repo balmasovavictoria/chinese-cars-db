@@ -710,7 +710,7 @@ FROM Cars_Clean
 WHERE is_duplicate = 0
   AND is_outlier = 0;
 
--- 13. ФРЕЙМЫ
+-- 13. СКОЛЬЗЯЩЕЕ
 SELECT brand_name, model_name, price,
        AVG(price) OVER (
            ORDER BY price

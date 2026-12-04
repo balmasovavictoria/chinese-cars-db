@@ -496,3 +496,227 @@ DELIMITER ;
     price AS 'Цена (млн руб.)', 
     fn_PriceSegment(price) AS 'Ценовой сегмент'
 FROM Cars;
+CREATE DATABASE IF NOT EXISTS chinesecarsdb_2;
+USE chinesecarsdb_2;
+DROP TABLE IF EXISTS Cars_Imported;
+CREATE TABLE Cars_Imported (
+    id INT,
+    brand_name VARCHAR(100),
+    model_name VARCHAR(100),
+    price VARCHAR(20),
+    hp VARCHAR(20),
+    fuel VARCHAR(20),
+    rating VARCHAR(10)
+);
+
+-- Вставляем данные
+INSERT INTO Cars_Imported (id, brand_name, model_name, price, hp, fuel, rating) VALUES
+(1, 'Haval', 'Jolion', '2.599', '143', '8.1', '4.6'),
+(2, 'Chery', 'Tiggo 7', '2.800', '147', '7.6', '4.5'),
+(3, 'Haval', 'Jolion', '2.599', '143', '8.1', '4.6'),
+(4, 'hAvAl', 'H9 II', '5.299', '218', '10.6', '4.9'),
+(5, ' Changan', 'UNI-K', '3.929', '226', '8.9', NULL),
+(6, 'Changan', 'UNI-K', '3.929', '226', '8.9', '4.5'),
+(7, 'Tank', '300 I', '5.699', '245', '10.2', '4.7'),
+(8, 'Tank', '700', '-500', '354', '12.5', '4.9'),
+(9, 'Geely', 'Monjaro', '4.379', '238', '8.5', '4.6'),
+(10, 'Geely ', 'Atlas', '2.829', '147', '6.8', '4.6'),
+(11, 'OMODA', 'C5', '2.779', '150', '7.4', '4.6'),
+(12, 'OMODA', 'S5', '1.729', '113', '7.3', '4.6'),
+(13, 'Li Auto', 'L9', '10.551', '449', '0.1', '4.9'),
+(14, 'Li Auto', 'L7', '8.898', '449', '7.4', '4.9'),
+(15, 'Voyah', 'Free', '4.725', '490', '0.8', '4.6'),
+(16, 'Hongqi', 'H9', '5.590', '245', '7.1', '4.4'),
+(17, 'Zeekr', '9X', '10.649', '898', '7.1', '4.5'),
+(18, 'Exeed', 'TXL', '3.519', '197', '9.2', '5.0'),
+(19, 'Exeed', 'VX', '4.690', '249', '8.2', '4.7'),
+(20, 'Jetour', 'T1', '3.974', '245', '9.7', '4.7'),
+(21, 'Chery', 'Tiggo 9', '3.505', '245', '8.3', '4.8'),
+(22, 'Geely', 'Cityray', '2.488', '147', '6.5', '4.7');
+
+-- Проверяем результат
+SELECT * FROM Cars_Imported;
+
+-- 1. ОБЩАЯ СТАТИСТИКА: сколько всего пропусков в таблице
+SELECT
+    COUNT(*) AS 'Всего строк',
+    SUM(brand_name IS NULL OR TRIM(brand_name) = '') AS 'Пустой бренд',
+    SUM(model_name IS NULL OR TRIM(model_name) = '') AS 'Пустая модель',
+    SUM(price IS NULL OR TRIM(price) = '') AS 'Пустая цена',
+    SUM(hp IS NULL OR TRIM(hp) = '') AS 'Пустая мощность',
+    SUM(fuel IS NULL OR TRIM(fuel) = '') AS 'Пустой расход',
+    SUM(rating IS NULL OR TRIM(rating) = '') AS 'Пустой рейтинг'
+FROM Cars_Imported;
+
+-- 2. ПОИСК СТРОКИ С ПРОПУСКОМ (NULL)
+SELECT
+    id,
+    brand_name,
+    model_name,
+    rating AS 'Пропущенный рейтинг'
+FROM Cars_Imported
+WHERE rating IS NULL OR rating = '';
+
+-- 3. ЗАМЕНА ПРОПУСКОВ: COALESCE (вместо NULL 0.0)
+SELECT
+    id,
+    model_name,
+    rating AS 'Рейтинг (было)',
+    COALESCE(rating, '0.0') AS 'Рейтинг (стало)'
+FROM Cars_Imported
+WHERE rating IS NULL OR rating = '';
+
+-- 4. ДУБЛИКАТЫ
+SELECT brand_name, model_name, price, hp, COUNT(*) AS count
+FROM Cars_Imported
+GROUP BY brand_name, model_name, price, hp
+HAVING count > 1;
+
+-- 5. УНИФИКАЦИЯ ДАННЫХ
+UPDATE Cars_Imported
+SET brand_name = CONCAT(UPPER(LEFT(TRIM(brand_name), 1)), LOWER(SUBSTRING(TRIM(brand_name), 2)));
+SELECT brand_name, COUNT(*) AS cnt FROM Cars_Imported GROUP BY brand_name;
+
+-- 6. Преобразование типов данных (CONVERT, REPLACE, STR_TO_DATE)
+SELECT
+    id,
+    CONVERT(price, DECIMAL(6,3)) AS 'Цена (число)',
+    REPLACE(price, '.', ',') AS 'Цена (с запятой)',
+    STR_TO_DATE('2025-01-10', '%Y-%m-%d') AS 'Дата из строки'
+FROM Cars_Imported LIMIT 5;
+
+-- 7. ПРОВЕРКА НА ВЫБРОСЫ
+-- Логические ошибки (отрицательная цена или расход)
+SELECT * FROM Cars_Imported
+WHERE CONVERT(price, DECIMAL(6,3)) < 0 OR CONVERT(fuel, DECIMAL(4,1)) < 1.0;
+
+-- Статистические выбросы (по правилу 3-х сигм)
+SELECT id, brand_name, model_name, price
+FROM Cars_Imported
+WHERE CONVERT(price, DECIMAL(6,3)) > (
+    SELECT AVG(price) + 3 * STDDEV(price) FROM (
+        SELECT CONVERT(price, DECIMAL(6,3)) AS price FROM Cars_Imported
+    ) avg_t
+);
+
+-- 8. СОЗДАНИЕ ЧИСТОЙ ТАБЛИЦЫ
+DROP TABLE IF EXISTS Cars_Clean;
+
+CREATE TABLE Cars_Clean (
+    id INT NOT NULL,
+    brand_name VARCHAR(100) NOT NULL,
+    model_name VARCHAR(100) NOT NULL,
+    price DECIMAL(6,3) NULL,
+    hp INT NULL,
+    fuel DECIMAL(4,1) NULL,
+    rating DECIMAL(2,1) NULL,
+    is_duplicate TINYINT(1) NOT NULL DEFAULT 0,
+    is_outlier TINYINT(1) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id)
+);
+
+-- Переносим данные с преобразованием типов
+INSERT INTO Cars_Clean (id, brand_name, model_name, price, hp, fuel, rating)
+SELECT
+    id, brand_name, model_name,
+    CONVERT(price, DECIMAL(6,3)),
+    CONVERT(hp, SIGNED),
+    CONVERT(fuel, DECIMAL(4,1)),
+    CONVERT(IFNULL(rating, '0'), DECIMAL(2,1))
+FROM Cars_Imported;
+
+-- Помечаем дубликаты (Haval Jolion)
+UPDATE Cars_Clean c
+JOIN (
+    SELECT brand_name, model_name, price, hp, MIN(id) AS keep_id
+    FROM Cars_Clean
+    GROUP BY brand_name, model_name, price, hp
+    HAVING COUNT(*) > 1
+) d ON c.brand_name = d.brand_name AND c.model_name = d.model_name AND c.price = d.price AND c.hp = d.hp
+SET c.is_duplicate = 1
+WHERE c.id <> d.keep_id;
+
+-- Помечаем выбросы (минусовая цена + правило 3-х сигм)
+UPDATE Cars_Clean SET is_outlier = 1
+WHERE price < 0
+   OR price > (SELECT avg_p + 3 * std_p FROM (
+        SELECT AVG(price) AS avg_p, STDDEV(price) AS std_p
+        FROM Cars_Clean WHERE is_duplicate = 0 AND price > 0) t);
+
+-- Заменяем ошибочную отрицательную цену на 0
+UPDATE Cars_Clean SET price = 0
+WHERE price < 0;
+
+-- 9. ОПИСАТЕЛЬНАЯ СТАТИСТИКА
+-- Среднее и Стандартное отклонение
+SELECT
+    COUNT(*) AS n,
+    ROUND(AVG(price), 3) AS 'Среднее',
+    ROUND(STDDEV(price), 3) AS 'Отклонение',
+    MIN(price) AS 'Минимум',
+    MAX(price) AS 'Максимум'
+FROM Cars_Clean WHERE is_duplicate = 0 AND is_outlier = 0;
+
+-- Мода
+SELECT brand_name AS 'Мода (бренд)', COUNT(*) AS 'Частота'
+FROM Cars_Clean WHERE is_duplicate = 0
+GROUP BY brand_name ORDER BY COUNT(*) DESC LIMIT 1;
+
+-- Медиана
+SELECT ROUND(AVG(price), 3) AS 'Медиана'
+FROM (
+    SELECT price, ROW_NUMBER() OVER (ORDER BY price) AS rn, COUNT(*) OVER () AS cnt
+    FROM Cars_Clean WHERE is_duplicate = 0 AND is_outlier = 0
+) t WHERE rn IN (FLOOR((cnt + 1) / 2), CEIL((cnt + 1) / 2));
+
+-- Квартили (Q1, Q2, Q3)
+SELECT
+    MAX(CASE WHEN quartile = 1 THEN price END) AS 'Q1',
+    MAX(CASE WHEN quartile = 2 THEN price END) AS 'Q2 (Медиана)',
+    MAX(CASE WHEN quartile = 3 THEN price END) AS 'Q3'
+FROM (
+    SELECT price, NTILE(4) OVER (ORDER BY price) AS quartile
+    FROM Cars_Clean WHERE is_duplicate = 0 AND is_outlier = 0
+) q WHERE quartile IN (1, 2, 3);
+
+-- 10. РАНЖИРОВАНИЕ ДАННЫХ
+SELECT brand_name, model_name, hp,
+    DENSE_RANK() OVER(PARTITION BY brand_name ORDER BY hp DESC
+    ) AS car_rank
+FROM Cars_Clean
+WHERE is_duplicate = 0
+  AND is_outlier = 0;
+
+SELECT brand_name, model_name, hp,
+    DENSE_RANK() OVER( ORDER BY hp DESC
+    ) AS car_rank
+FROM Cars_Clean
+WHERE is_duplicate = 0
+  AND is_outlier = 0;
+
+-- 11. РАЗБИВКА НА ГРУППЫ
+SELECT brand_name, model_name, price,
+       NTILE(3) OVER (ORDER BY price) AS 'Группа (1, 2, 3)'
+FROM Cars_Clean
+WHERE is_duplicate = 0 AND is_outlier = 0;
+
+-- 12. СМЕЩЕНИЕ
+SELECT brand_name, model_name, price,
+    LAG(price) OVER(PARTITION BY brand_name ORDER BY price
+    ) AS previous_price,
+    price - LAG(price) OVER(
+        PARTITION BY brand_name
+        ORDER BY price
+    ) AS price_difference
+FROM Cars_Clean
+WHERE is_duplicate = 0
+  AND is_outlier = 0;
+
+-- 13. ФРЕЙМЫ
+SELECT brand_name, model_name, price,
+       AVG(price) OVER (
+           ORDER BY price
+           ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING
+       ) AS 'Скользящее среднее (3 строки)'
+FROM Cars_Clean
+WHERE is_duplicate = 0 AND is_outlier = 0;

@@ -375,11 +375,9 @@ END //
 DELIMITER ;
 
 SELECT 
-    model_id AS 'ID модели',
-    price AS 'Цена',
-    fn_PriceSegment(price) AS 'Сегмент'
-FROM Cars_Imported
-LIMIT 5;
+    fn_PriceSegment(2.5) AS 'Цена 2.5 млн',
+    fn_PriceSegment(4.0) AS 'Цена 4.0 млн',
+    fn_PriceSegment(8.0) AS 'Цена 8.0 млн';
 
     DELIMITER //
 

@@ -466,41 +466,7 @@ END //
 
 DELIMITER ;
 
-DROP PROCEDURE IF EXISTS sp_UpdatePrices;
 
-DELIMITER //
-
-CREATE PROCEDURE sp_UpdatePrices()
-BEGIN
-    DECLARE v_car_id INT;
-    DECLARE v_price DECIMAL(5,3);
-    DECLARE done INT DEFAULT FALSE;
-    DECLARE cur CURSOR FOR 
-        SELECT car_id, price FROM Cars WHERE price < 3.0;
-        
-    DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
-    
-    OPEN cur;
-    
-    read_loop: LOOP
-        FETCH cur INTO v_car_id, v_price;
-        
-        IF done THEN
-            LEAVE read_loop;
-        END IF;
-        
-        UPDATE Cars 
-        SET price = v_price + 0.1 
-        WHERE car_id = v_car_id;
-    END LOOP;
-    
-    CLOSE cur;
-END //
-
-DELIMITER ;
-    price AS 'Цена (млн руб.)', 
-    fn_PriceSegment(price) AS 'Ценовой сегмент'
-FROM Cars;
 CREATE DATABASE IF NOT EXISTS chinesecarsdb_2;
 USE chinesecarsdb_2;
 DROP TABLE IF EXISTS Cars_Imported;

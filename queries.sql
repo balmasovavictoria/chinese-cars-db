@@ -374,10 +374,8 @@ END //
 
 DELIMITER ;
 
-SELECT 
-    fn_PriceSegment(2.5) AS 'Цена 2.5 млн',
-    fn_PriceSegment(4.0) AS 'Цена 4.0 млн',
-    fn_PriceSegment(8.0) AS 'Цена 8.0 млн';
+SELECT fn_PriceSegment(2.5) AS 'Цена 2.5 млн',
+    
 
     DELIMITER //
 

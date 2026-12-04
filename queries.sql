@@ -446,6 +446,7 @@ BEGIN
         SELECT car_id, model_id, price, hp, fuel, rating FROM Cars;
         
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+-- если больше нету строк ставим флаг что строки закончились
     OPEN cur;
     
     read_loop: LOOP
